@@ -246,7 +246,7 @@ void TexturePackSelector::createList() {
 
 void TexturePackSelector::reloadData() {
     auto req = web::WebRequest();
-    req.timeout(std::chrono::seconds(10));
+    req.timeout(asp::Duration::fromSecs(10));
 
     m_listHolder.spawn(
         req.get(INDEX_URL),
@@ -269,7 +269,7 @@ void TexturePackSelector::getPendingUpdates(std::function<void(int)> callback) {
     const std::string dataURL = "https://raw.githubusercontent.com/iArtie/DarkModeV4-Index/refs/heads/main/texturepacks.json";
 
     auto req = web::WebRequest();
-    req.timeout(std::chrono::seconds(10));
+    req.timeout(asp::Duration::fromSecs(10));
 
     auto holder = new async::TaskHolder<web::WebResponse>();
 
@@ -363,7 +363,7 @@ void TexturePackSelector::reloadDownloadCounts() {
     const std::string countURL = "https://raw.githubusercontent.com/iArtie/DarkModeV4-Index/refs/heads/main/downloadscount.json";
 
     auto req = web::WebRequest();
-    req.timeout(std::chrono::seconds(10));
+    req.timeout(asp::Duration::fromSecs(10));
 
     m_downloadHolder.spawn(
         req.get(countURL),
@@ -445,7 +445,7 @@ void TexturePackSelector::onDownloadTP(std::string id) {
     showProgressBar(true);
 
     auto req = web::WebRequest();
-    req.timeout(std::chrono::seconds(30));
+    req.timeout(asp::Duration::fromSecs(30));
 
     req.onProgress([this](web::WebProgress const& progress) {
         if (float percent = progress.downloadProgress().value_or(0.f)) {
