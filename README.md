@@ -51,7 +51,7 @@ The texture pack data is pulled from the official index, so versions shown here 
 
 ## Manual Installation
 
-1. Install Geode mod loader for Geometry Dash
+1. Install Geode 6.2.1 or later in the 6.x series for Geometry Dash 2.2091
 2. Download DarkMode V4 from the releases page
 3. Place the .geode file in your Geode mods folder
 4. Launch the game and enjoy the dark theme

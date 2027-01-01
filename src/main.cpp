@@ -12,7 +12,6 @@
 #include <Geode/modify/CCNode.hpp>
 #include <Geode/modify/AchievementNotifier.hpp>
 #include "TexturePackSelector/TexturePackSelector.hpp"
-#include "TexturePackSelector/TexturePackSelector.cpp"
 #include "extras/utils.hpp"
 
 
@@ -85,9 +84,6 @@ class $modify(DMAchievementNotifier, AchievementNotifier) {
 	}
 	#endif
 };
-
-
-class GlobedListCell : public cocos2d::CCLayer, public CCNode {}; //List cell recreate for globed cells
 
 
 class $modify(CCLayerColor)
@@ -275,6 +271,7 @@ class $modify(DarkModeMenuLayer, MenuLayer) {
 
 		if (!Mod::get()->getSettingValue<bool>("Disable-selector-button")) {
 			auto menu = getChildByID("bottom-menu");
+			if (!menu) return true;
 			auto darkmodeIcon = CCSprite::createWithSpriteFrameName("DMv4_Main_Btn.png"_spr);
 			darkmodeIcon->setScale(1.1f);
 
@@ -331,6 +328,7 @@ class $modify(DarkModeMenuLayer, MenuLayer) {
 
 	void onDarkomodeButton(CCObject*) {
 		auto selector = TexturePackSelector::create();
+		if (!selector) return;
 		if (!Mod::get()->getSettingValue<bool>("Disable-updates-indicator"))
 		{
 			selector->setUpdateCallback([self = Ref(this)](int remaining) {
