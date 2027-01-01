@@ -96,7 +96,7 @@ void TexturePackSelector::showLoadingCircle(bool show) {
 }
 
 void TexturePackSelector::setupUI() {
-
+    auto winSize = CCDirector::get()->getWinSize();
     auto size = m_mainLayer->getContentSize();
 
     auto titleSprite = CCSprite::createWithSpriteFrameName("DMv4_label_selector.png"_spr);
@@ -112,8 +112,8 @@ void TexturePackSelector::setupUI() {
     m_infoLabel->setOpacity(200);
     m_mainLayer->addChild(m_infoLabel);
 
-    setCloseButtonSpr(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"_spr), .75f);
-    m_closeBtn->setPosition({ 38.f, INFO_Y });
+    setCloseButtonSpr(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"_spr));
+    m_closeBtn->setPosition(m_mainLayer->convertToNodeSpace({ 25.f, winSize.height - 22.f }));
 
     m_reloadBtn = Button::createWithSpriteFrameName("GJ_updateBtn_001.png"_spr, [this](Button*) {
         m_reloadBtn->setVisible(false);
@@ -121,8 +121,8 @@ void TexturePackSelector::setupUI() {
         reloadData();
     });
     m_reloadBtn->setID("reload-button");
-    m_reloadBtn->setScale(.75f);
-    m_reloadBtn->setPosition({ size.width - 38.f, INFO_Y });
+    m_reloadBtn->setScale(.825f);
+    m_reloadBtn->setPosition(m_mainLayer->convertToNodeSpace({ 25.f, 24.f }));
     m_reloadBtn->setVisible(false);
     m_mainLayer->addChild(m_reloadBtn, 100);
 
