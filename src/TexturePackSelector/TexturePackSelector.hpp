@@ -10,7 +10,7 @@ protected:
     CCLabelBMFont* m_infoLabel = nullptr;
     CCScale9Sprite* m_statusBG = nullptr;
     Slider* m_progressBar = nullptr;
-    CCMenuItemSpriteExtra* m_reloadBtn = nullptr;
+    Button* m_reloadBtn = nullptr;
 
     async::TaskHolder<web::WebResponse> m_downloadTP;
     async::TaskHolder<web::WebResponse> m_listHolder;
@@ -79,7 +79,6 @@ protected:
 public:
     static TexturePackSelector* create();
 
-    void reloadDataCallBack(CCObject*);
     void onSelectTP(CCObject*);
     void onDownloadTP(std::string id);
     static void getPendingUpdates(std::function<void(int)> callback);

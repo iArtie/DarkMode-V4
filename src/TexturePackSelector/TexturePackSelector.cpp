@@ -97,8 +97,6 @@ void TexturePackSelector::showLoadingCircle(bool show) {
 
 void TexturePackSelector::setupUI() {
 
-    auto director = CCDirector::sharedDirector();
-    auto winSize = director->getWinSize();
     auto size = m_mainLayer->getContentSize();
 
     auto titleSprite = CCSprite::createWithSpriteFrameName("DMv4_label_selector.png"_spr);
@@ -114,16 +112,19 @@ void TexturePackSelector::setupUI() {
     m_infoLabel->setOpacity(200);
     m_mainLayer->addChild(m_infoLabel);
 
-    setCloseButtonSpr(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"_spr));
-    m_closeBtn->setPosition(m_mainLayer->convertToNodeSpace({25.f, winSize.height - 22.f}));
+    setCloseButtonSpr(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"_spr), .75f);
+    m_closeBtn->setPosition({ 38.f, INFO_Y });
 
-    auto reloadSpr = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png"_spr);
-    reloadSpr->setScale(0.825f);
-    m_reloadBtn = CCMenuItemSpriteExtra::create(reloadSpr, this, menu_selector(TexturePackSelector::reloadDataCallBack));
+    m_reloadBtn = Button::createWithSpriteFrameName("GJ_updateBtn_001.png"_spr, [this](Button*) {
+        m_reloadBtn->setVisible(false);
+        showLoadingCircle(true);
+        reloadData();
+    });
     m_reloadBtn->setID("reload-button");
-    m_reloadBtn->setPosition(m_buttonMenu->convertToNodeSpace({25.f, 24.f}));
+    m_reloadBtn->setScale(.75f);
+    m_reloadBtn->setPosition({ size.width - 38.f, INFO_Y });
     m_reloadBtn->setVisible(false);
-    m_buttonMenu->addChild(m_reloadBtn);
+    m_mainLayer->addChild(m_reloadBtn, 100);
 
     auto background = CCLayerColor::create({ 168, 85, 44 });
     background->setLayout(SimpleColumnLayout::create()
@@ -178,21 +179,16 @@ void TexturePackSelector::setupUI() {
 }
 
 void TexturePackSelector::createList() {
-
-    if (m_mainList)
+    float scrollOffset = 0.f;
+    if (m_mainList) {
+        scrollOffset = m_mainList->getScrollFromTop();
         m_mainList->removeFromParent();
-
-    auto size = m_mainLayer->getContentSize();
+    }
 
     m_mainList = ScrollLayer::create(LAYER_SIZE * SCALE);
-    m_mainList->setPosition(size / 2 - (LAYER_SIZE * SCALE) / 2 + CCPoint{ 0, -5.f });
-
-    m_mainList->m_contentLayer->setLayout(
-        SimpleColumnLayout::create()
-        ->setMainAxisDirection(AxisDirection::TopToBottom)
-        ->setMainAxisAlignment(MainAxisAlignment::Start)
-        ->setMainAxisScaling(AxisScaling::Grow)
-    );
+    m_mainList->setPosition(m_mainLayer->getContentSize() / 2 + CCPoint{ 0, -5.f });
+    m_mainLayer->addChild(m_mainList, -2);
+    m_mainList->m_contentLayer->setLayout(ScrollLayer::createDefaultListLayout(0.f));
 
     int availableCount = 0;
 
@@ -232,8 +228,7 @@ void TexturePackSelector::createList() {
         m_infoLabel->setString(fmt::format("Available: {}", availableCount).c_str());
 
     m_mainList->m_contentLayer->updateLayout();
-    m_mainList->moveToTop();
-    m_mainLayer->addChild(m_mainList, -2);
+    m_mainList->scrollToFromTop(scrollOffset);
 }
 
 void TexturePackSelector::reloadData() {
@@ -385,11 +380,6 @@ void TexturePackSelector::processCountsData(const matjson::Value& countData) {
         savePackData();
         createList();
     }
-}
-
-void TexturePackSelector::reloadDataCallBack(CCObject*) {
-    showLoadingCircle(true);
-    reloadData();
 }
 
 void TexturePackSelector::onSelectTP(CCObject* sender) {
