@@ -1,8 +1,5 @@
 #pragma once
-#include <Geode/DefaultInclude.hpp>
-#include <Geode/ui/Popup.hpp>
-#include <Geode/ui/ScrollLayer.hpp>
-#include <filesystem>
+#include <Geode/Geode.hpp>
 
 using namespace geode::prelude;
 
@@ -71,7 +68,6 @@ protected:
     void processCountsData(const matjson::Value& countData);
 
     void handleDownloadResponse(web::WebResponse& res, const std::string& id);
-    bool isValidZip(const std::string& path);
     std::string getHttpError(int code);
     void migrateAndCleanSaves();
     void showLoadingCircle(bool show);
@@ -86,7 +82,6 @@ public:
     void reloadDataCallBack(CCObject*);
     void onSelectTP(CCObject*);
     void onDownloadTP(std::string id);
-    void onBack(CCObject*);
     static void getPendingUpdates(std::function<void(int)> callback);
 
     void setUpdateCallback(std::function<void(int)> cb) { m_updateCallback = cb; }

@@ -1,7 +1,8 @@
-#include <Geode/ui/Notification.hpp>
 #include "TexturePackSelector.hpp"
 #include "TexturePackCell.hpp"
-#include "TexturePackCell.cpp"
+#include <asp/fs/fs.hpp>
+#include <asp/time/Duration.hpp>
+#include <unordered_set>
 
 bool TexturePackSelector::init() {
     if (!Popup::init(440.f, 290.f, "GJ_square01.png"))
@@ -113,23 +114,14 @@ void TexturePackSelector::setupUI() {
     m_infoLabel->setOpacity(200);
     m_mainLayer->addChild(m_infoLabel);
 
-    m_buttonMenu->setLayout(SimpleColumnLayout::create()
-        ->setMainAxisDirection(AxisDirection::TopToBottom)
-        ->setMainAxisAlignment(MainAxisAlignment::Start)
-        ->setMainAxisScaling(AxisScaling::Grow));
-    m_buttonMenu->setContentSize(winSize);
-    m_buttonMenu->removeAllChildren();
-
-    auto backSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"_spr);
-    auto backBtn = CCMenuItemSpriteExtra::create(backSpr, this, menu_selector(TexturePackSelector::onBack));
-    backBtn->setPosition({ director->getScreenLeft() + 25.f, director->getScreenTop() - 22.f });
-    m_buttonMenu->addChild(backBtn);
+    setCloseButtonSpr(CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png"_spr));
+    m_closeBtn->setPosition(m_mainLayer->convertToNodeSpace({25.f, winSize.height - 22.f}));
 
     auto reloadSpr = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png"_spr);
     reloadSpr->setScale(0.825f);
     m_reloadBtn = CCMenuItemSpriteExtra::create(reloadSpr, this, menu_selector(TexturePackSelector::reloadDataCallBack));
     m_reloadBtn->setID("reload-button");
-    m_reloadBtn->setPosition({ director->getScreenLeft() + 25.f, director->getScreenBottom() + 24.f });
+    m_reloadBtn->setPosition(m_buttonMenu->convertToNodeSpace({25.f, 24.f}));
     m_reloadBtn->setVisible(false);
     m_buttonMenu->addChild(m_reloadBtn);
 
@@ -246,7 +238,7 @@ void TexturePackSelector::createList() {
 
 void TexturePackSelector::reloadData() {
     auto req = web::WebRequest();
-    req.timeout(std::chrono::seconds(10));
+    req.timeout(asp::Duration::fromSecs(10));
 
     m_listHolder.spawn(
         req.get(INDEX_URL),
@@ -269,7 +261,7 @@ void TexturePackSelector::getPendingUpdates(std::function<void(int)> callback) {
     const std::string dataURL = "https://raw.githubusercontent.com/iArtie/DarkModeV4-Index/refs/heads/main/texturepacks.json";
 
     auto req = web::WebRequest();
-    req.timeout(std::chrono::seconds(10));
+    req.timeout(asp::Duration::fromSecs(10));
 
     auto holder = new async::TaskHolder<web::WebResponse>();
 
@@ -363,7 +355,7 @@ void TexturePackSelector::reloadDownloadCounts() {
     const std::string countURL = "https://raw.githubusercontent.com/iArtie/DarkModeV4-Index/refs/heads/main/downloadscount.json";
 
     auto req = web::WebRequest();
-    req.timeout(std::chrono::seconds(10));
+    req.timeout(asp::Duration::fromSecs(10));
 
     m_downloadHolder.spawn(
         req.get(countURL),
@@ -419,8 +411,8 @@ void TexturePackSelector::onSelectTP(CCObject* sender) {
         "Download Texture Pack",
         message.c_str(),
         "No", "Yes",
-        [this, button](auto, bool btn2) {
-            if (btn2) onDownloadTP(button->getID());
+        [self = Ref(this), mode](auto, bool btn2) {
+            if (btn2) self->onDownloadTP(mode);
         }
     );
 }
@@ -439,13 +431,10 @@ void TexturePackSelector::onDownloadTP(std::string id) {
     Notification::create("Downloading...",
         CCSprite::createWithSpriteFrameName("GJ_timeIcon_001.png"))->show();
 
-    std::filesystem::remove_all(fmt::format("{}/packs/{}",
-        Loader::get()->getInstalledMod("geode.texture-loader")->getConfigDir(), id));
-
     showProgressBar(true);
 
     auto req = web::WebRequest();
-    req.timeout(std::chrono::seconds(30));
+    req.timeout(asp::Duration::fromSecs(30));
 
     req.onProgress([this](web::WebProgress const& progress) {
         if (float percent = progress.downloadProgress().value_or(0.f)) {
@@ -470,16 +459,6 @@ std::string TexturePackSelector::getHttpError(int code) {
 
 }
 
-bool TexturePackSelector::isValidZip(const std::string& path) {
-    if (!std::filesystem::exists(path) || std::filesystem::file_size(path) < 4)
-        return false;
-
-    std::ifstream file(path, std::ios::binary);
-    char sig[2];
-    file.read(sig, 2);
-    return sig[0] == 'P' && sig[1] == 'K';
-}
-
 void TexturePackSelector::handleDownloadResponse(web::WebResponse& res, const std::string& id) {
     showProgressBar(false);
 
@@ -492,15 +471,37 @@ void TexturePackSelector::handleDownloadResponse(web::WebResponse& res, const st
         return;
     }
 
-    auto basePath = Loader::get()->getInstalledMod("geode.texture-loader")->getConfigDir();
+    auto packs = Loader::get()->getInstalledMod("geode.texture-loader")->getConfigDir() / "packs";
+    if (auto result = asp::fs::createDirAll(packs); result.isErr()) {
+        log::error("Could not create texture pack directory: {}", result.unwrapErr());
+        showNotification("Could not save texture pack", "GJ_deleteIcon_001.png");
+        return;
+    }
 
-    auto path = fmt::format("{}/packs/{}.zip", basePath, id);
-    auto result = res.into(path);
+    auto pending = packs / (id + ".zip.part");
+    if (auto result = res.into(pending); result.isErr()) {
+        log::error("Could not write texture pack: {}", result.unwrapErr());
+        (void)asp::fs::removeFile(pending);
+        showNotification("Could not save texture pack", "GJ_deleteIcon_001.png");
+        return;
+    }
 
-    if (!result.isOk() || !isValidZip(path)) {
-        std::filesystem::remove(path);
+    if (file::Unzip::create(pending).isErr()) {
+        (void)asp::fs::removeFile(pending);
         showNotification("Invalid ZIP file", "GJ_deleteIcon_001.png");
         return;
+    }
+
+    auto path = packs / (id + ".zip");
+    if (auto result = asp::fs::rename(pending, path); result.isErr()) {
+        log::error("Could not install texture pack: {}", result.unwrapErr());
+        (void)asp::fs::removeFile(pending);
+        showNotification("Could not save texture pack", "GJ_deleteIcon_001.png");
+        return;
+    }
+
+    if (auto result = asp::fs::removeDirAll(packs / id, false); result.isErr()) {
+        log::warn("Could not remove legacy texture pack directory: {}", result.unwrapErr());
     }
 
     Mod::get()->setSavedValue(id + "_installed_version", m_packInfo[id].version);
@@ -571,10 +572,6 @@ void TexturePackSelector::migrateAndCleanSaves() {
 
 void TexturePackSelector::showNotification(const std::string& text, const std::string& spriteFrame) {
     Notification::create(text, CCSprite::createWithSpriteFrameName(spriteFrame.c_str()))->show();
-}
-
-void TexturePackSelector::onBack(CCObject*) {
-    keyBackClicked();
 }
 
 TexturePackSelector* TexturePackSelector::create() {
